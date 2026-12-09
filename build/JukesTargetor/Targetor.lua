@@ -35,6 +35,7 @@ local defaults = {
     announceChannel = "SAY", -- SAY, PARTY, EMOTE or YELL (chosen in the settings panel)
     marker = 6, -- raid target index (1-8), 0 = no marker; 6 = square
     useKeybind = false, -- db.keybind holds the chosen key, e.g. "SHIFT-F"
+    skipDead = false,
 }
 local db
 
@@ -343,16 +344,19 @@ local function UpdateMacro()
     -- /targetexact first: an exact name always wins over a nearer partial one.
     local marker = db and db.marker or defaults.marker
     local mark = marker > 0 and ("/tm [exists] " .. marker) or nil
-    local lines = { "/cleartarget", "/targetexact " .. text }
+    local dead = db and db.skipDead and "/cleartarget [dead]" or nil
+    local lines = { "/cleartarget", "/targetexact " .. text, dead }
     if db and not db.fullMatch then
         -- partial allowed: fall back to a partial target, and mark either
         lines[#lines + 1] = "/target [noexists] " .. text
+        lines[#lines + 1] = dead
         lines[#lines + 1] = mark
     else
         -- exact only: mark the exact match, then (unmarked) look for a partial
         -- one so the window can offer its name
         lines[#lines + 1] = mark
         lines[#lines + 1] = "/target [noexists] " .. text
+        lines[#lines + 1] = dead
     end
     btn:SetAttribute("macrotext", table.concat(lines, "\n"))
 end
@@ -687,6 +691,9 @@ local function CreateSettings()
         .. "Unticked: only an exact name is marked and announced, and a partial match shows a tick to use that name.")
 
     local s
+
+    s = Proxy("skipDead", Settings.VarType.Boolean, "Do not target dead mobs")
+    CreateCheckbox(category, s, "Clears the target if the unit found is dead, so corpses are never marked or announced.")
 
     announceSetting = Proxy("announce", Settings.VarType.Boolean, "Announce")
     CreateCheckbox(category, announceSetting, "Announce the found target's name in the channel below.")
